@@ -11,6 +11,8 @@ import {
   Clock,
   FileJson,
   X,
+  SlidersHorizontal,
+  Maximize2,
 } from 'lucide-react';
 import {
   AspectRatio,
@@ -66,6 +68,7 @@ export default function App() {
   );
   const [isExporting, setIsExporting] = useState(false);
   const [exportProgress, setExportProgress] = useState(0);
+  const [studioOpen, setStudioOpen] = useState(false);
 
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const audioRef = useRef<HTMLAudioElement | null>(null);
@@ -384,20 +387,65 @@ export default function App() {
     }, 100);
   };
 
+  const audioElement = (
+    <audio
+      ref={audioRef}
+      src={audioUrl ?? undefined}
+      crossOrigin="anonymous"
+      onLoadedMetadata={(e) => {
+        const dur = e.currentTarget.duration;
+        if (Number.isFinite(dur) && dur > 1) {
+          setConfig((c) => ({ ...c, totalDuration: Math.ceil(dur) }));
+        }
+      }}
+    />
+  );
+
+  // Default: Pure Video Showcase Mode (only the video canvas)
+  if (!studioOpen) {
+    const isEnded = currentTime >= config.totalDuration - 0.08;
+    return (
+      <div className="showcase-shell" onClick={togglePlay}>
+        {audioElement}
+        <canvas ref={canvasRef} className="showcase-canvas" />
+
+        {!isPlaying && (
+          <button
+            className="showcase-overlay-btn"
+            aria-label={isEnded ? 'Putar ulang' : 'Putar video'}
+            onClick={(e) => {
+              e.stopPropagation();
+              if (isEnded) handleRestart();
+              else togglePlay();
+            }}
+          >
+            {isEnded ? (
+              <RotateCcw size={28} />
+            ) : (
+              <Play size={30} style={{ marginLeft: 3 }} />
+            )}
+          </button>
+        )}
+
+        <button
+          className="showcase-edit-fab"
+          onClick={(e) => {
+            e.stopPropagation();
+            setStudioOpen(true);
+          }}
+          title="Buka Editor Studio"
+        >
+          <SlidersHorizontal size={13} />
+          Studio
+        </button>
+      </div>
+    );
+  }
+
   return (
     <div className="studio-shell">
       {/* Hidden audio element for synced playback & recording */}
-      <audio
-        ref={audioRef}
-        src={audioUrl ?? undefined}
-        crossOrigin="anonymous"
-        onLoadedMetadata={(e) => {
-          const dur = e.currentTarget.duration;
-          if (Number.isFinite(dur) && dur > 1) {
-            setConfig((c) => ({ ...c, totalDuration: Math.ceil(dur) }));
-          }
-        }}
-      />
+      {audioElement}
 
       {/* Topbar */}
       <header className="topbar">
@@ -407,6 +455,14 @@ export default function App() {
         </div>
 
         <div className="topbar-actions">
+          <button
+            className="btn"
+            onClick={() => setStudioOpen(false)}
+            title="Tampilkan hanya video (Fullscreen Showcase)"
+          >
+            <Maximize2 size={14} />
+            Mode Video
+          </button>
           {isExporting && (
             <div className="export-banner">
               <span>Merekam video... {exportProgress}%</span>
